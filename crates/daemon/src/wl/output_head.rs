@@ -56,13 +56,12 @@ impl Dispatch<ZwlrOutputHeadV1, ()> for State {
         }
       }
       ZwlrOutputHeadEvent::Scale { scale } => head.scale = scale,
-
       ZwlrOutputHeadEvent::Make { make } => head.manufacturer = Some(make),
       ZwlrOutputHeadEvent::Model { model } => head.model = Some(model),
       ZwlrOutputHeadEvent::SerialNumber { serial_number } => head.serial_number = Some(serial_number),
       ZwlrOutputHeadEvent::AdaptiveSync { state } => {
         if let WEnum::Value(s) = state {
-          head.adadptive_sync = matches!(s, AdaptiveSyncState::Enabled);
+          head.adadptive_sync = s == AdaptiveSyncState::Enabled;
         }
       }
       ZwlrOutputHeadEvent::Finished => {

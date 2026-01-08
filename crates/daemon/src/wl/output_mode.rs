@@ -31,7 +31,7 @@ impl Dispatch<ZwlrOutputModeV1, RwLock<Option<ObjectId>>> for State {
         proxy.release();
         head.modes.remove(&proxy.id());
       }
-      _ => todo!(),
+      e => tracing::debug!("unknown event: {:?}", e),
     }
   }
 }

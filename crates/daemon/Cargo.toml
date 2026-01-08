@@ -8,7 +8,6 @@ anyhow.workspace = true
 async-fs.workspace = true
 async-global-executor = { workspace = true, features = ["async-io"] }
 async-io.workspace = true
-async-lock.workspace = true
 fenster-common.workspace = true
 fenster-ipc.workspace = true
 futures-util = { workspace = true, features = ["io"] }

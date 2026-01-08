@@ -1,13 +1,11 @@
 use std::{
   io::ErrorKind as IoErrorKind,
   os::unix::net::{UnixListener, UnixStream},
-  sync::Arc,
 };
 
 use anyhow::{Context, Error as AnyError};
 use async_global_executor::spawn;
 use async_io::Async;
-use async_lock::Mutex;
 use fenster_ipc::{Message, Response, ResponseContent, ResponseError};
 use futures_util::{
   AsyncBufReadExt, AsyncReadExt, AsyncWriteExt,
@@ -16,18 +14,15 @@ use futures_util::{
 use serde_json::{error::Category, from_slice, to_string};
 use tracing::{Instrument, Level, span};
 
-use crate::app::App;
-
-pub async fn start_listener(listener: Async<UnixListener>, app: &Arc<Mutex<App>>) -> Result<(), AnyError> {
+pub async fn start_listener(listener: Async<UnixListener>) -> Result<(), AnyError> {
   loop {
     match listener.accept().await {
       Ok((stream, addr)) => {
         let client_span = span!(Level::DEBUG, "client", addr = format!("{:?}", addr));
-        let app_clone = app.clone();
         spawn(
           async {
             tracing::info!("client connected");
-            if let Err(e) = handle_client(stream, app_clone).await {
+            if let Err(e) = handle_client(stream).await {
               tracing::error!("error while handling client: {}", e);
             }
             tracing::info!("client disconnected");
@@ -37,7 +32,7 @@ pub async fn start_listener(listener: Async<UnixListener>, app: &Arc<Mutex<App>>
         .detach();
       }
       Err(e) => {
-        if !matches!(e.kind(), IoErrorKind::WouldBlock) {
+        if e.kind() != IoErrorKind::WouldBlock {
           return Err(e.into());
         }
       }
@@ -45,7 +40,7 @@ pub async fn start_listener(listener: Async<UnixListener>, app: &Arc<Mutex<App>>
   }
 }
 
-async fn handle_client(stream: Async<UnixStream>, app: Arc<Mutex<App>>) -> Result<(), AnyError> {
+async fn handle_client(stream: Async<UnixStream>) -> Result<(), AnyError> {
   let (read, write) = stream.split();
   let mut reader = BufReader::new(read);
   let mut writer = BufWriter::new(write);
@@ -59,7 +54,7 @@ async fn handle_client(stream: Async<UnixStream>, app: Arc<Mutex<App>>) -> Resul
         }
       }
       Err(e) => {
-        if matches!(e.kind(), IoErrorKind::BrokenPipe) {
+        if e.kind() == IoErrorKind::BrokenPipe {
           break;
         } else {
           return Err(e.into());
@@ -68,11 +63,7 @@ async fn handle_client(stream: Async<UnixStream>, app: Arc<Mutex<App>>) -> Resul
     }
     let resp = match from_slice(&buf) {
       Ok(m) => match m {
-        Message::Foo => {
-          let mut app = app.lock().await;
-          app.dispatch().await?;
-          Response::success(ResponseContent::Foo)
-        }
+        Message::Foo => Response::success(ResponseContent::Foo),
       },
       Err(e) => {
         let error_msg = match e.classify() {

@@ -6,11 +6,14 @@ use crate::wl::State;
 impl Dispatch<ZwlrOutputConfigurationV1, ()> for State {
   fn event(
     _: &mut Self,
-    _: &ZwlrOutputConfigurationV1,
-    _: <ZwlrOutputConfigurationV1 as Proxy>::Event,
+    proxy: &ZwlrOutputConfigurationV1,
+    event: <ZwlrOutputConfigurationV1 as Proxy>::Event,
     _: &(),
     _: &Connection,
     _: &QueueHandle<Self>,
   ) {
+    match event {
+      _ => proxy.destroy(),
+    }
   }
 }

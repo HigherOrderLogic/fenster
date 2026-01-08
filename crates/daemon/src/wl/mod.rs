@@ -11,7 +11,6 @@ use async_io::Async;
 use wayland_client::{
   Connection, Dispatch, DispatchError, EventQueue, Proxy, QueueHandle,
   backend::{ObjectId, WaylandError},
-  protocol::wl_registry::WlRegistry,
 };
 use wayland_protocols_wlr::output_management::v1::client::{
   zwlr_output_head_v1::ZwlrOutputHeadV1, zwlr_output_manager_v1::ZwlrOutputManagerV1,
@@ -19,16 +18,16 @@ use wayland_protocols_wlr::output_management::v1::client::{
 };
 
 pub struct OutputMode {
-  pub wlr_mode: ZwlrOutputModeV1,
+  pub obj: ZwlrOutputModeV1,
   pub size: (i32, i32),
   pub refresh: i32,
   pub preferred: bool,
 }
 
 impl From<ZwlrOutputModeV1> for OutputMode {
-  fn from(wlr_mode: ZwlrOutputModeV1) -> Self {
+  fn from(obj: ZwlrOutputModeV1) -> Self {
     Self {
-      wlr_mode,
+      obj,
       size: (0, 0),
       refresh: 0,
       preferred: false,
@@ -42,7 +41,7 @@ pub struct OutputTransform {
 }
 
 pub struct OutputHead {
-  pub wlr_head: ZwlrOutputHeadV1,
+  pub obj: ZwlrOutputHeadV1,
   pub name: Option<String>,
   pub description: Option<String>,
   pub physical_size: Option<(i32, i32)>,
@@ -59,9 +58,9 @@ pub struct OutputHead {
 }
 
 impl From<ZwlrOutputHeadV1> for OutputHead {
-  fn from(wlr_head: ZwlrOutputHeadV1) -> Self {
+  fn from(obj: ZwlrOutputHeadV1) -> Self {
     Self {
-      wlr_head,
+      obj,
       name: None,
       description: None,
       physical_size: None,
@@ -89,9 +88,9 @@ pub struct State {
   pub conn: Connection,
   pub handle: QueueHandle<Self>,
   pub output_heads: HashMap<ObjectId, OutputHead>,
-  pub wl_registry: WlRegistry,
-  pub output_manager: Option<ZwlrOutputManagerV1>,
+  pub output_manager: ZwlrOutputManagerV1,
   pub output_manager_serial: u32,
+  pub output_manager_finished: bool,
 }
 
 impl State {
@@ -109,7 +108,7 @@ impl State {
       let fd = Async::new(guard.connection_fd()).map_err(|e| DispatchError::Backend(WaylandError::Io(e)))?;
       loop {
         if let Err(e) = fd.readable().await {
-          if matches!(e.kind(), IoErrorKind::Interrupted) {
+          if e.kind() == IoErrorKind::Interrupted {
             continue;
           } else {
             return Err(DispatchError::Backend(WaylandError::Io(e)));
@@ -123,8 +122,7 @@ impl State {
         let WaylandError::Io(ref e) = wle else {
           return Err(DispatchError::Backend(wle));
         };
-
-        if !matches!(e.kind(), IoErrorKind::WouldBlock) {
+        if e.kind() != IoErrorKind::WouldBlock {
           return Err(DispatchError::Backend(wle));
         }
       }

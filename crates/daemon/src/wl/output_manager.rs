@@ -18,7 +18,7 @@ impl Dispatch<ZwlrOutputManagerV1, ()> for State {
       ZwlrOutputManagerEvent::Head { head } => state.add_head(head),
       ZwlrOutputManagerEvent::Done { serial } => state.output_manager_serial = serial,
       ZwlrOutputManagerEvent::Finished => {
-        state.output_manager = None;
+        state.output_manager_finished = true;
         state.output_manager_serial = 0;
       }
       e => tracing::debug!("unknown event: {:?}", e),
